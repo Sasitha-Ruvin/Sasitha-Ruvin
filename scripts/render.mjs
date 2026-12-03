@@ -102,7 +102,7 @@ ${bird(470, 110, .9, 1)}${bird(500, 92, .7, 3)}${bird(440, 84, .6, 5)}${bird(410
   }
 
   function work(t) {
-    const H = 400, sum = {};
+    const H = 410, sum = {};
     for (const m of Object.values(d.months)) for (const g of GROUPS) { const c = m[g]; if (!c) continue; for (const [l, v] of Object.entries(c.langs)) sum[l] = (sum[l] ?? 0) + v; }
     const e = new Date(end), recent = Array.from({ length: 12 }, (_, i) => new Date(Date.UTC(e.getUTCFullYear(), e.getUTCMonth() - 11 + i, 1)).toISOString().slice(0, 7));
     const inMonth = (k, l) => GROUPS.reduce((n, g) => n + (d.months[k]?.[g]?.langs[l] ?? 0), 0);
@@ -111,18 +111,20 @@ ${bird(470, 110, .9, 1)}${bird(500, 92, .7, 3)}${bird(440, 84, .6, 5)}${bird(410
     const R = 72, C = 2 * Math.PI * R, cx = 126, cy = 198, main = ranked.filter(([l]) => LANGS.includes(l)), rest = all - main.reduce((n, q) => n + q[1], 0);
     let at = 0;
     const arcs = [...main, ['Other', rest]].map(([l, v], i) => { const p = v / all, s = `<circle class="do" cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="${color(l)}" stroke-width="30" stroke-dasharray="${f1(Math.max(2, p * C - 3))} ${f1(C)}" transform="rotate(${f1(at * 360 - 90)} ${cx} ${cy})" style="animation-delay:${f1(i * .15)}s"/>`; at += p; return s; }).join('');
-    const rows = ranked.slice(0, 8).map(([l, v], i) => {
+    const shown = [...main, ...ranked.filter(([l]) => !LANGS.includes(l))].slice(0, 8).sort((p, q) => q[1] - p[1]);
+    const rows = shown.map(([l, v], i) => {
       const y = 84 + i * 34, vals = recent.map(k => inMonth(k, l)).map(n => n < .05 ? 0 : n), m = Math.max(...vals);
       const spark = vals.map((n, k) => { const h = m ? Math.max(2, n / m * 21) : 2; return `<rect x="${414 + k * 9}" y="${f1(y + 3 - h)}" width="7" height="${f1(h)}" rx="1.5" fill="${n ? color(l) : t.line}" class="gr" style="animation-delay:${(i * .05 + k * .03).toFixed(2)}s"/>`; }).join('');
       return `<circle cx="248" cy="${y - 5}" r="6" fill="${color(l)}"/><text x="263" y="${y}" font-size="16">${l === 'PLpgSQL' ? 'SQL' : l}</text><text x="397" y="${y}" font-size="16" font-weight="600" text-anchor="end">${pct(v)}</text>${spark}`;
     }).join('');
     const hours = Array(24).fill(0);
     for (const g of GROUPS) (d.hours[g] ?? []).forEach((v, i) => { hours[i % 24] += v; });
-    const hm = Math.max(...hours, 1), peak = hours.indexOf(hm), kx = 707, ky = 232;
-    const bars = hours.map((v, i) => { const l = Math.max(12, v / hm * 62); return `<g transform="rotate(${i * 15} ${kx} ${ky})"><rect x="${kx - 5.5}" y="${ky - 112}" width="11" height="62" rx="5.5" fill="${t.line}" opacity=".6"/>${v ? `<rect class="gr" x="${kx - 5.5}" y="${f1(ky - 50 - l)}" width="11" height="${f1(l)}" rx="5.5" fill="${i === peak ? t.ink : t.coral}" style="animation-delay:${(i * .04).toFixed(2)}s"/>` : ''}</g>`; }).join('');
-    const marks = [[0, 0, -120], [6, 125, 5], [12, 0, 131], [18, -125, 5]].map(([h, dx, dy]) => `<text x="${kx + dx}" y="${ky + dy}" class="s" text-anchor="middle">${h}</text>`).join('');
-    return wrap(H, 'Languages: ' + ranked.slice(0, 8).map(([l, v]) => `${l} ${pct(v)}`).join(', ') + `. Most commits at ${peak}:00`, t, [[0, 0, 552, H], [554, 0, 306, H]], `<text x="30" y="44" class="h">Languages</text><text x="521" y="44" class="s" text-anchor="end">Since ${Object.keys(d.months).sort()[0]?.slice(0, 4)}</text>${arcs}<text x="${cx}" y="${cy + 5}" font-size="30" font-weight="650" text-anchor="middle">${fmt(d.commits)}</text><text x="${cx}" y="${cy + 26}" class="s" text-anchor="middle">commits</text>${rows}<text x="30" y="360" class="s">Across ${fmt(floor(d.repos.public + d.repos.private + d.repos.org, tens))}+ repositories · ${ranked.filter(([, v]) => v / all >= .01).length} languages</text>
-<text x="${kx}" y="44" class="h" text-anchor="middle">When I commit</text>${bars}<g class="sw"><circle cx="${kx}" cy="${ky - 42}" r="4.5" fill="${t.coral}"/></g>${marks}<text x="${kx}" y="${ky + 4}" font-size="22" font-weight="650" text-anchor="middle">${peak}:00</text><text x="${kx}" y="${ky + 24}" class="s" text-anchor="middle">peak</text><text x="${kx}" y="388" class="s" text-anchor="middle">Colombo time</text>`,
+    const hm = Math.max(...hours, 1), peak = hours.indexOf(hm), kx = 707, ky = 222, ampm = h => `${h % 12 || 12} ${h < 12 ? 'AM' : 'PM'}`;
+    // 12-hour face: inner ring is AM, outer ring is PM; hour 0 and 12 sit at the top
+    const bars = hours.map((v, i) => { const r0 = i < 12 ? 44 : 84, l = Math.max(10, v / hm * 34); return `<g transform="rotate(${i % 12 * 30} ${kx} ${ky})"><rect x="${kx - 6}" y="${ky - r0 - 34}" width="12" height="34" rx="6" fill="${t.line}" opacity=".6"/>${v ? `<rect class="gr" x="${kx - 6}" y="${f1(ky - r0 - l)}" width="12" height="${f1(l)}" rx="6" fill="${i === peak ? t.ink : t.coral}" style="animation-delay:${(i * .04).toFixed(2)}s"/>` : ''}</g>`; }).join('');
+    const marks = [[12, 0, -134], [3, 138, 5], [6, 0, 145], [9, -138, 5]].map(([h, dx, dy]) => `<text x="${kx + dx}" y="${ky + dy}" class="s" text-anchor="middle">${h}</text>`).join('');
+    return wrap(H, 'Languages: ' + shown.map(([l, v]) => `${l} ${pct(v)}`).join(', ') + `. Most commits at ${ampm(peak)}`, t, [[0, 0, 552, H], [554, 0, 306, H]], `<text x="30" y="44" class="h">Languages</text><text x="521" y="44" class="s" text-anchor="end">Since ${Object.keys(d.months).sort()[0]?.slice(0, 4)}</text>${arcs}<text x="${cx}" y="${cy + 5}" font-size="30" font-weight="650" text-anchor="middle">${fmt(d.commits)}</text><text x="${cx}" y="${cy + 26}" class="s" text-anchor="middle">commits</text>${rows}<text x="30" y="360" class="s">Across ${fmt(floor(d.repos.public + d.repos.private + d.repos.org, tens))}+ repositories · ${ranked.filter(([, v]) => v / all >= .01).length} languages</text>
+<text x="${kx}" y="44" class="h" text-anchor="middle">When I commit</text>${bars}<g class="sw"><circle cx="${kx}" cy="${ky - 37}" r="4" fill="${t.coral}"/></g>${marks}<text x="${kx}" y="${ky + 4}" font-size="22" font-weight="650" text-anchor="middle">${ampm(peak)}</text><text x="${kx}" y="${ky + 24}" class="s" text-anchor="middle">peak</text><text x="${kx}" y="392" class="s" text-anchor="middle">Inner AM · outer PM · Colombo</text>`,
     `.do{animation:do 1.2s cubic-bezier(.2,.7,.2,1) backwards}@keyframes do{from{stroke-dasharray:0 ${f1(C)}}}.gr{transform-box:fill-box;transform-origin:50% 100%;animation:gr .8s backwards}@keyframes gr{from{transform:scaleY(0)}}.rt{transform-box:fill-box;transform-origin:0 50%;animation:rt .9s backwards}@keyframes rt{from{transform:scaleX(0)}}.sw{transform-origin:${kx}px ${ky}px;animation:sw 12s linear infinite}@keyframes sw{to{transform:rotate(360deg)}}`);
   }
 
