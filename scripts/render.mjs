@@ -14,6 +14,8 @@ const CORE = 'M32 44C35 51 44 55 44 64C44 72 39 77 32 77C25 77 20 72 20 64C20 56
 const TONGUE = 'M-13 0C-13 -12 -4 -17 1 -34C5 -20 13 -13 13 0Z';
 const W = 860, DAY = 864e5, GROUPS = ['public', 'private', 'org'];
 const fmt = n => n.toLocaleString('en-US');
+const floor = (n, steps) => steps.filter(s => s <= n).pop() ?? n;
+const tens = [10, 25, 50, 75, 100, 150, 200, 250, 300, 400, 500, 750, 1000, 2000, 3000, 5000, 10000];
 const f1 = n => n.toFixed(1);
 const utc = (d, o) => new Date(d).toLocaleDateString('en-US', { ...o, timeZone: 'UTC' });
 
@@ -100,8 +102,8 @@ ${bird(470, 110, .9, 1)}${bird(500, 92, .7, 3)}${bird(440, 84, .6, 5)}${bird(410
   }
 
   function work(t) {
-    const H = 452, sum = {}, where = { public: 0, private: 0, org: 0 };
-    for (const m of Object.values(d.months)) for (const g of GROUPS) { const c = m[g]; if (!c) continue; where[g] += c.commits; for (const [l, v] of Object.entries(c.langs)) sum[l] = (sum[l] ?? 0) + v; }
+    const H = 400, sum = {};
+    for (const m of Object.values(d.months)) for (const g of GROUPS) { const c = m[g]; if (!c) continue; for (const [l, v] of Object.entries(c.langs)) sum[l] = (sum[l] ?? 0) + v; }
     const e = new Date(end), recent = Array.from({ length: 12 }, (_, i) => new Date(Date.UTC(e.getUTCFullYear(), e.getUTCMonth() - 11 + i, 1)).toISOString().slice(0, 7));
     const inMonth = (k, l) => GROUPS.reduce((n, g) => n + (d.months[k]?.[g]?.langs[l] ?? 0), 0);
     const all = Object.values(sum).reduce((p, q) => p + q, 0) || 1, ranked = Object.entries(sum).sort((p, q) => q[1] - p[1]);
@@ -114,36 +116,33 @@ ${bird(470, 110, .9, 1)}${bird(500, 92, .7, 3)}${bird(440, 84, .6, 5)}${bird(410
       const spark = vals.map((n, k) => { const h = m ? Math.max(2, n / m * 21) : 2; return `<rect x="${414 + k * 9}" y="${f1(y + 3 - h)}" width="7" height="${f1(h)}" rx="1.5" fill="${n ? color(l) : t.line}" class="gr" style="animation-delay:${(i * .05 + k * .03).toFixed(2)}s"/>`; }).join('');
       return `<circle cx="248" cy="${y - 5}" r="6" fill="${color(l)}"/><text x="263" y="${y}" font-size="16">${l === 'PLpgSQL' ? 'SQL' : l}</text><text x="397" y="${y}" font-size="16" font-weight="600" text-anchor="end">${pct(v)}</text>${spark}`;
     }).join('');
-    const total = where.public + where.private + where.org || 1, fills = [t.towers[1][0], t.sun, t.towers[3][0]];
-    let x = 30;
-    const split = [['Public', where.public], ['Private', where.private], ['Organization', where.org]].map(([n, v], i) => { const w = v / total * 492, s = `<rect x="${f1(x)}" y="366" width="${f1(Math.max(2, w - 3))}" height="18" rx="5" fill="${fills[i]}" class="rt"/>`; x += w; return s + `<circle cx="${36 + i * 160}" cy="407" r="6" fill="${fills[i]}"/><text x="${49 + i * 160}" y="412" font-size="15">${n} <tspan style="fill:${t.sub}">${fmt(v)}</tspan></text>`; }).join('');
     const hours = Array(24).fill(0);
     for (const g of GROUPS) (d.hours[g] ?? []).forEach((v, i) => { hours[i % 24] += v; });
     const hm = Math.max(...hours, 1), peak = hours.indexOf(hm), kx = 707, ky = 232;
     const bars = hours.map((v, i) => { const l = Math.max(12, v / hm * 62); return `<g transform="rotate(${i * 15} ${kx} ${ky})"><rect x="${kx - 5.5}" y="${ky - 112}" width="11" height="62" rx="5.5" fill="${t.line}" opacity=".6"/>${v ? `<rect class="gr" x="${kx - 5.5}" y="${f1(ky - 50 - l)}" width="11" height="${f1(l)}" rx="5.5" fill="${i === peak ? t.ink : t.coral}" style="animation-delay:${(i * .04).toFixed(2)}s"/>` : ''}</g>`; }).join('');
     const marks = [[0, 0, -120], [6, 125, 5], [12, 0, 131], [18, -125, 5]].map(([h, dx, dy]) => `<text x="${kx + dx}" y="${ky + dy}" class="s" text-anchor="middle">${h}</text>`).join('');
-    return wrap(H, 'Languages: ' + ranked.slice(0, 8).map(([l, v]) => `${l} ${pct(v)}`).join(', ') + `. Most commits at ${peak}:00`, t, [[0, 0, 552, H], [554, 0, 306, H]], `<text x="30" y="44" class="h">Languages</text><text x="521" y="44" class="s" text-anchor="end">Last 12 months</text>${arcs}<text x="${cx}" y="${cy + 5}" font-size="30" font-weight="650" text-anchor="middle">${fmt(d.commits)}</text><text x="${cx}" y="${cy + 26}" class="s" text-anchor="middle">commits</text>${rows}${split}
-<text x="${kx}" y="44" class="h" text-anchor="middle">When I commit</text>${bars}<g class="sw"><circle cx="${kx}" cy="${ky - 42}" r="4.5" fill="${t.coral}"/></g>${marks}<text x="${kx}" y="${ky + 4}" font-size="22" font-weight="650" text-anchor="middle">${peak}:00</text><text x="${kx}" y="${ky + 24}" class="s" text-anchor="middle">peak</text><text x="${kx}" y="412" class="s" text-anchor="middle">Colombo time</text>`,
+    return wrap(H, 'Languages: ' + ranked.slice(0, 8).map(([l, v]) => `${l} ${pct(v)}`).join(', ') + `. Most commits at ${peak}:00`, t, [[0, 0, 552, H], [554, 0, 306, H]], `<text x="30" y="44" class="h">Languages</text><text x="521" y="44" class="s" text-anchor="end">Since ${Object.keys(d.months).sort()[0]?.slice(0, 4)}</text>${arcs}<text x="${cx}" y="${cy + 5}" font-size="30" font-weight="650" text-anchor="middle">${fmt(d.commits)}</text><text x="${cx}" y="${cy + 26}" class="s" text-anchor="middle">commits</text>${rows}<text x="30" y="360" class="s">Across ${fmt(floor(d.repos.public + d.repos.private + d.repos.org, tens))}+ repositories · ${ranked.filter(([, v]) => v / all >= .01).length} languages</text>
+<text x="${kx}" y="44" class="h" text-anchor="middle">When I commit</text>${bars}<g class="sw"><circle cx="${kx}" cy="${ky - 42}" r="4.5" fill="${t.coral}"/></g>${marks}<text x="${kx}" y="${ky + 4}" font-size="22" font-weight="650" text-anchor="middle">${peak}:00</text><text x="${kx}" y="${ky + 24}" class="s" text-anchor="middle">peak</text><text x="${kx}" y="388" class="s" text-anchor="middle">Colombo time</text>`,
     `.do{animation:do 1.2s cubic-bezier(.2,.7,.2,1) backwards}@keyframes do{from{stroke-dasharray:0 ${f1(C)}}}.gr{transform-box:fill-box;transform-origin:50% 100%;animation:gr .8s backwards}@keyframes gr{from{transform:scaleY(0)}}.rt{transform-box:fill-box;transform-origin:0 50%;animation:rt .9s backwards}@keyframes rt{from{transform:scaleX(0)}}.sw{transform-origin:${kx}px ${ky}px;animation:sw 12s linear infinite}@keyframes sw{to{transform:rotate(360deg)}}`);
   }
 
   function commits(t) {
-    const H = 392, N = 24, e = new Date(end), fills = [t.towers[1][0], t.sun, t.towers[3][0]], names = ['Public', 'Private', 'Organization'];
+    const H = 392, N = 24, e = new Date(end);
     const keys = Array.from({ length: N }, (_, i) => new Date(Date.UTC(e.getUTCFullYear(), e.getUTCMonth() - N + 1 + i, 1)).toISOString().slice(0, 7));
-    const rows = keys.map(k => GROUPS.map(g => d.months[k]?.[g]?.commits ?? 0)), sums = rows.map(r => r[0] + r[1] + r[2]);
+    const sums = keys.map(k => GROUPS.reduce((n, g) => n + (d.months[k]?.[g]?.commits ?? 0), 0));
+    const yr = a => a.reduce((p, q) => p + q, 0), now = yr(sums.slice(12)), before = yr(sums.slice(0, 12)), dp = before ? Math.round((now - before) / before * 100) : 0;
+    const delta = before ? `<tspan dx="10" font-weight="600" style="fill:${dp >= 0 ? t.coral : t.sub}">${dp >= 0 ? '↑' : '↓'} ${Math.abs(dp)}%</tspan> vs the year before` : '';
     const max = Math.max(...sums, 1), best = sums.indexOf(max), X = i => 34 + i * 530 / N, bw = 530 / N - 5;
-    const bars = rows.map((r, i) => {
-      let y = 320;
-      const seg = r.map((v, g) => { if (!v) return ''; const h = Math.max(2, v / max * 196); y -= h; return `<rect x="${f1(X(i))}" y="${f1(y)}" width="${f1(bw)}" height="${f1(Math.max(1.5, h - 1.5))}" rx="3" fill="${fills[g]}"/>`; }).join('');
-      return `<g class="gr${i === best ? ' top' : ''}" style="animation-delay:${(i * .05).toFixed(2)}s">${seg || `<rect x="${f1(X(i))}" y="317" width="${f1(bw)}" height="3" rx="1.5" fill="${t.line}"/>`}</g>${i % 4 === 3 ? `<text x="${f1(X(i) + bw / 2)}" y="346" class="s" text-anchor="middle">${utc(keys[i] + '-01', { month: 'short' })} ${keys[i].slice(2, 4)}</text>` : ''}`;
+    const bars = sums.map((v, i) => {
+      const h = Math.max(3, v / max * 196);
+      return `<g class="gr${i === best ? ' top' : ''}" style="animation-delay:${(i * .05).toFixed(2)}s"><rect x="${f1(X(i))}" y="${f1(320 - h)}" width="${f1(bw)}" height="${f1(h)}" rx="3" fill="${!v ? t.line : i === best ? t.coral : t.towers[1][0]}"/></g>${i % 4 === 3 ? `<text x="${f1(X(i) + bw / 2)}" y="346" class="s" text-anchor="middle">${utc(keys[i] + '-01', { month: 'short' })} ${keys[i].slice(2, 4)}</text>` : ''}`;
     }).join('');
     const top = 320 - 196, bx = X(best) + bw / 2;
-    const legend = names.map((n, g) => `<circle cx="${40 + g * 98 + (g > 1 ? 4 : 0)}" cy="76" r="6" fill="${fills[g]}"/><text x="${52 + g * 98 + (g > 1 ? 4 : 0)}" y="81" class="s">${n}</text>`).join('');
     const week = Array(7).fill(0);
     for (const g of GROUPS) (d.hours[g] ?? []).forEach((v, i) => { week[Math.floor(i / 24)] += v; });
     const wm = Math.max(...week, 1), bd = week.indexOf(wm);
     const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((n, i) => { const y = 88 + i * 39, w = Math.max(10, week[i] / wm * 112); return `<text x="630" y="${y + 5}" font-size="16"${i === bd ? ' font-weight="700"' : ''}>${n}</text><rect x="674" y="${y - 9}" width="112" height="18" rx="9" fill="${t.line}" opacity=".6"/><rect class="rt" x="674" y="${y - 9}" width="${f1(w)}" height="18" rx="9" fill="${i === bd ? t.coral : t.towers[1][0]}" style="animation-delay:${(i * .08).toFixed(2)}s"/><text x="832" y="${y + 5}" class="s" text-anchor="end">${fmt(week[i])}</text>`; }).join('');
-    return wrap(H, `Commits per month over two years, busiest month ${max}. Commits by weekday`, t, [[0, 0, 600, H], [602, 0, 258, H]], `<text x="34" y="44" class="h">Commits over two years</text>${legend}<rect x="34" y="320" width="530" height="1" fill="${t.line}"/>${bars}<text x="${f1(Math.min(540, Math.max(60, bx)))}" y="${top - 10}" font-size="16" font-weight="600" text-anchor="middle">${max}</text>
+    return wrap(H, `Commits per month over two years, busiest month ${max}. Commits by weekday`, t, [[0, 0, 600, H], [602, 0, 258, H]], `<text x="34" y="44" class="h">Commits over two years</text><text x="34" y="72" class="s">${fmt(now)} commits in the last 12 months${delta}</text><rect x="34" y="320" width="530" height="1" fill="${t.line}"/>${bars}<text x="${f1(Math.min(540, Math.max(60, bx)))}" y="${top - 10}" font-size="16" font-weight="600" text-anchor="middle">${max}</text>
 <text x="630" y="44" class="h">By weekday</text>${days}`,
     `.gr{transform-box:fill-box;transform-origin:50% 100%;animation:gr .9s cubic-bezier(.2,.8,.2,1) backwards}@keyframes gr{from{transform:scaleY(0)}}.top{animation:gr .9s backwards,tp 2.6s ease-in-out 2.4s infinite}@keyframes tp{50%{opacity:.72}}.rt{transform-box:fill-box;transform-origin:0 50%;animation:rt .9s cubic-bezier(.2,.8,.2,1) backwards}@keyframes rt{from{transform:scaleX(0)}}`);
   }
@@ -164,11 +163,9 @@ ${bird(470, 110, .9, 1)}${bird(500, 92, .7, 3)}${bird(440, 84, .6, 5)}${bird(410
   }
 
   function badges(t) {
-    const floor = (n, steps) => steps.filter(s => s <= n).pop() ?? n;
     const langs = new Set(); let night = 0;
     for (const m of Object.values(d.months)) for (const g of Object.values(m)) for (const [l, v] of Object.entries(g.langs)) if (v >= .5) langs.add(l);
     for (const g of GROUPS) (d.hours[g] ?? []).forEach((v, i) => { if (i % 24 >= 22 || i % 24 < 4) night += v; });
-    const tens = [10, 25, 50, 75, 100, 150, 200, 250, 300, 400, 500, 750, 1000, 2000, 3000, 5000, 10000];
     const list = [
       ['On fire', `${d.streak.longest.n} day streak`, '<path d="M12 1C13 7 21 10 21 17C21 21 17 24 12 24S3 21 3 17C3 13 6 11 7 8C8 10 9 11 11 11C12 8 11 5 12 1Z"/>'],
       ['Big day', `${d.best.n} in one day`, '<path d="M14 0 3 14h7L8 24 21 9h-8z"/>'],
